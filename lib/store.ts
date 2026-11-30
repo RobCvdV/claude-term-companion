@@ -7,6 +7,9 @@ import type {
   ServerFrame
 } from './frames'
 import type { ClientStatus, CompanionClient, Connection } from './client'
+import type { ClientFrame } from './frames'
+import type { Identity } from './identity'
+import { Subscriptions } from './subscriptions'
 import { activeHost, forget, key, remember, EMPTY_BOOK, type HostBook, type SavedHost } from './hosts'
 import { saveBook } from './secure-store'
 
@@ -23,6 +26,8 @@ interface Screen {
 
 interface State {
   client: CompanionClient | null
+  /** this device's key, once the keychain gave it */
+  identity: Identity | null
   /** every Mac this phone is paired with, and which one is live */
   book: HostBook
   /** where the client is pointed right now — an unsaved pairing attempt included */
@@ -38,6 +43,7 @@ interface State {
   notice: string | null
 
   attach: (client: CompanionClient, book: HostBook) => void
+  setIdentity: (identity: Identity) => void
   setStatus: (status: ClientStatus, detail?: string) => void
   apply: (frame: ServerFrame) => void
   clearNotice: () => void
@@ -54,6 +60,12 @@ interface State {
   unwatch: () => void
   refreshScreen: (tabId: string) => void
   refreshSessions: () => void
+
+  /** Claudia's page following a session briefly, beside a session screen */
+  pageWatch: (tabId: string) => void
+  pageUnwatch: () => void
+  /** a frame from Claudia's page; like a tap here, it says so when it can't go */
+  pageSend: (frame: ClientFrame) => void
 }
 
 /** Everything that belongs to one Mac, and must not survive a switch to another. */
@@ -79,160 +91,177 @@ function offline(get: () => State, set: (partial: Partial<State>) => void): bool
   return true
 }
 
-export const useStore = create<State>((set, get) => ({
-  client: null,
-  book: EMPTY_BOOK,
-  connection: null,
-  status: 'idle',
-  ...empty,
+export const useStore = create<State>((set, get) => {
+  const subs = new Subscriptions((frame) => get().client?.send(frame))
+  return {
+    client: null,
+    identity: null,
+    book: EMPTY_BOOK,
+    connection: null,
+    status: 'idle',
+    ...empty,
 
-  attach: (client, book) =>
-    set({ client, book, connection: activeHost(book), ...empty, status: 'idle' }),
-  setStatus: (status, detail) => set({ status, detail: detail ?? null }),
-  clearNotice: () => set({ notice: null }),
+    attach: (client, book) => {
+      subs.reset()
+      set({ client, book, connection: activeHost(book), ...empty, status: 'idle' })
+    },
+    setIdentity: (identity) => set({ identity }),
+    setStatus: (status, detail) => set({ status, detail: detail ?? null }),
+    clearNotice: () => set({ notice: null }),
 
-  apply: (frame) =>
-    set((state) => {
-      switch (frame.type) {
-        case 'challenge':
-          return { hostName: frame.hostName }
+    apply: (frame) =>
+      set((state) => {
+        switch (frame.type) {
+          case 'challenge':
+            return { hostName: frame.hostName }
 
-        case 'ready': {
-          const sessions = Object.fromEntries(frame.sessions.map((s) => [s.tabId, s]))
-          // Cards answered while we were away; the host re-sends what still waits.
-          const waiting = new Set(frame.sessions.flatMap((s) => s.pendingPromptIds))
-          const prompts = Object.fromEntries(
-            Object.entries(state.prompts).filter(([id]) => waiting.has(id))
-          )
-          if (!state.connection) return { sessions, prompts }
-          // Only now is it worth remembering — a host written down before this
-          // point left the app believing it was paired when it was not.
-          const book = remember(state.book, {
-            host: state.connection.host,
-            port: state.connection.port,
-            ...(state.hostName ? { name: state.hostName } : {})
-          })
-          void saveBook(book)
-          return { book, sessions, prompts }
-        }
-
-        case 'sessions':
-          return { sessions: Object.fromEntries(frame.sessions.map((s) => [s.tabId, s])) }
-
-        case 'session':
-          return { sessions: { ...state.sessions, [frame.session.tabId]: frame.session } }
-
-        case 'prompt':
-          return { prompts: { ...state.prompts, [frame.prompt.id]: frame.prompt } }
-
-        case 'promptResolved': {
-          // whoever answered it — this phone, another one, or the terminal
-          const prompts = { ...state.prompts }
-          delete prompts[frame.promptId]
-          return { prompts }
-        }
-
-        case 'conversation':
-          return {
-            conversations: {
-              ...state.conversations,
-              [frame.tabId]: { turns: frame.turns, before: frame.before }
-            }
+          case 'ready': {
+            const sessions = Object.fromEntries(frame.sessions.map((s) => [s.tabId, s]))
+            // Cards answered while we were away; the host re-sends what still waits.
+            const waiting = new Set(frame.sessions.flatMap((s) => s.pendingPromptIds))
+            const prompts = Object.fromEntries(
+              Object.entries(state.prompts).filter(([id]) => waiting.has(id))
+            )
+            if (!state.connection) return { sessions, prompts }
+            // Only now is it worth remembering — a host written down before this
+            // point left the app believing it was paired when it was not.
+            const book = remember(state.book, {
+              host: state.connection.host,
+              port: state.connection.port,
+              ...(state.hostName ? { name: state.hostName } : {})
+            })
+            void saveBook(book)
+            return { book, sessions, prompts }
           }
 
-        case 'conversationDelta': {
-          const existing = state.conversations[frame.tabId]
-          return {
-            conversations: {
-              ...state.conversations,
-              [frame.tabId]: {
-                turns: [...(existing?.turns ?? []), ...frame.turns],
-                before: existing?.before ?? 0
+          case 'sessions':
+            return { sessions: Object.fromEntries(frame.sessions.map((s) => [s.tabId, s])) }
+
+          case 'session':
+            return { sessions: { ...state.sessions, [frame.session.tabId]: frame.session } }
+
+          case 'prompt':
+            return { prompts: { ...state.prompts, [frame.prompt.id]: frame.prompt } }
+
+          case 'promptResolved': {
+            // whoever answered it — this phone, another one, or the terminal
+            const prompts = { ...state.prompts }
+            delete prompts[frame.promptId]
+            return { prompts }
+          }
+
+          case 'conversation':
+            return {
+              conversations: {
+                ...state.conversations,
+                [frame.tabId]: { turns: frame.turns, before: frame.before }
+              }
+            }
+
+          case 'conversationDelta': {
+            const existing = state.conversations[frame.tabId]
+            return {
+              conversations: {
+                ...state.conversations,
+                [frame.tabId]: {
+                  turns: [...(existing?.turns ?? []), ...frame.turns],
+                  before: existing?.before ?? 0
+                }
               }
             }
           }
+
+          case 'screen':
+            return {
+              screens: { ...state.screens, [frame.tabId]: { rows: frame.rows, at: frame.at } }
+            }
+
+          case 'submitQueued':
+            return { notice: 'Held until the session finishes its dialog' }
+
+          case 'submitDelivered':
+            return { notice: 'Prompt sent' }
+
+          case 'ruleAdded':
+            return {
+              notice: frame.added ? `Won't ask again: ${frame.rule}` : `Could not save ${frame.rule}`
+            }
+
+          case 'error':
+            return { notice: frame.message }
+
+          default:
+            return {}
         }
+      }),
 
-        case 'screen':
-          return {
-            screens: { ...state.screens, [frame.tabId]: { rows: frame.rows, at: frame.at } }
-          }
+    beginPair: (connection, code) => {
+      // Not written to the book yet: only a host that accepts us gets remembered.
+      subs.reset()
+      set({ connection, ...empty, status: 'pairing' })
+      get().client?.pair(connection, code)
+    },
 
-        case 'submitQueued':
-          return { notice: 'Held until the session finishes its dialog' }
+    switchTo: (hostKey) => {
+      const state = get()
+      if (state.book.active === hostKey) return
+      const next = state.book.hosts.find((h) => key(h) === hostKey)
+      if (!next) return
+      const book = { hosts: state.book.hosts, active: hostKey }
+      void saveBook(book)
+      subs.reset()
+      set({ book, connection: next, ...empty, hostName: next.name ?? null, status: 'connecting' })
+      state.client?.connect(next)
+    },
 
-        case 'submitDelivered':
-          return { notice: 'Prompt sent' }
-
-        case 'ruleAdded':
-          return {
-            notice: frame.added ? `Won't ask again: ${frame.rule}` : `Could not save ${frame.rule}`
-          }
-
-        case 'error':
-          return { notice: frame.message }
-
-        default:
-          return {}
+    forgetHost: (hostKey) => {
+      const state = get()
+      const book = forget(state.book, hostKey)
+      void saveBook(book)
+      if (state.book.active !== hostKey) {
+        set({ book })
+        return
       }
-    }),
+      const next = activeHost(book)
+      subs.reset()
+      set({ book, connection: next, ...empty, status: next ? 'connecting' : 'idle' })
+      if (next) state.client?.connect(next)
+      else state.client?.disconnect()
+    },
 
-  beginPair: (connection, code) => {
-    // Not written to the book yet: only a host that accepts us gets remembered.
-    set({ connection, ...empty, status: 'pairing' })
-    get().client?.pair(connection, code)
-  },
+    restoreActive: () => {
+      const state = get()
+      const next = activeHost(state.book)
+      if (next && state.connection && key(state.connection) === key(next)) return
+      subs.reset()
+      set({ connection: next, ...empty, status: next ? 'connecting' : 'idle' })
+      if (next) state.client?.connect(next)
+      else state.client?.disconnect()
+    },
 
-  switchTo: (hostKey) => {
-    const state = get()
-    if (state.book.active === hostKey) return
-    const next = state.book.hosts.find((h) => key(h) === hostKey)
-    if (!next) return
-    const book = { hosts: state.book.hosts, active: hostKey }
-    void saveBook(book)
-    set({ book, connection: next, ...empty, hostName: next.name ?? null, status: 'connecting' })
-    state.client?.connect(next)
-  },
+    // A tap that cannot reach the Mac has to say so. `send` drops anything that
+    // is not on a live connection, so revoking a phone mid-session — or any lost
+    // socket — made the session screen look frozen: it kept showing everything
+    // and answered nothing. Only the actions a person takes report this; the
+    // background refreshes stay quiet.
+    decide: (promptId, decision) => {
+      if (!offline(get, set)) get().client?.send({ type: 'decide', promptId, decision })
+    },
+    submit: (tabId, text) => {
+      if (!offline(get, set)) get().client?.send({ type: 'submit', tabId, text })
+    },
+    watch: (tabId) => subs.watch(tabId),
+    unwatch: () => subs.unwatch(),
+    refreshScreen: (tabId) => get().client?.send({ type: 'screen', tabId }),
+    refreshSessions: () => get().client?.send({ type: 'sessions' }),
 
-  forgetHost: (hostKey) => {
-    const state = get()
-    const book = forget(state.book, hostKey)
-    void saveBook(book)
-    if (state.book.active !== hostKey) {
-      set({ book })
-      return
+    pageWatch: (tabId) => subs.pageWatch(tabId),
+    pageUnwatch: () => subs.pageUnwatch(),
+    pageSend: (frame) => {
+      if (!offline(get, set)) get().client?.send(frame)
     }
-    const next = activeHost(book)
-    set({ book, connection: next, ...empty, status: next ? 'connecting' : 'idle' })
-    if (next) state.client?.connect(next)
-    else state.client?.disconnect()
-  },
-
-  restoreActive: () => {
-    const state = get()
-    const next = activeHost(state.book)
-    if (next && state.connection && key(state.connection) === key(next)) return
-    set({ connection: next, ...empty, status: next ? 'connecting' : 'idle' })
-    if (next) state.client?.connect(next)
-    else state.client?.disconnect()
-  },
-
-  // A tap that cannot reach the Mac has to say so. `send` drops anything that
-  // is not on a live connection, so revoking a phone mid-session — or any lost
-  // socket — made the session screen look frozen: it kept showing everything
-  // and answered nothing. Only the actions a person takes report this; the
-  // background refreshes stay quiet.
-  decide: (promptId, decision) => {
-    if (!offline(get, set)) get().client?.send({ type: 'decide', promptId, decision })
-  },
-  submit: (tabId, text) => {
-    if (!offline(get, set)) get().client?.send({ type: 'submit', tabId, text })
-  },
-  watch: (tabId) => get().client?.send({ type: 'subscribe', tabId }),
-  unwatch: () => get().client?.send({ type: 'unsubscribe' }),
-  refreshScreen: (tabId) => get().client?.send({ type: 'screen', tabId }),
-  refreshSessions: () => get().client?.send({ type: 'sessions' })
-}))
+  }
+})
 
 /** Sessions worth showing, most demanding first. */
 export function sortedSessions(sessions: Record<string, CompanionSession>): CompanionSession[] {

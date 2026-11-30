@@ -1,10 +1,7 @@
 import type { ClientStatus } from './client'
-import type { ClientFrame, CompanionSession, PendingPrompt, ServerFrame } from './frames'
+import type { CompanionSession, PendingPrompt, ServerFrame } from './frames'
 
-/**
- * Messages between the app and Claudia's page in the WebView. Her side keeps
- * the same shapes in ai-face's src/renderer/src/phone/bridge.ts.
- */
+/** Messages between the app and Claudia's page in the WebView. */
 export type ToPage =
   /** where her phone link is, and who this phone is */
   | { type: 'config'; host: string; port: number; deviceId: string }
@@ -17,13 +14,57 @@ export type FromPage =
   | { type: 'loaded' }
   | { type: 'sign'; id: number; text: string }
   /** for claude-term; a `focus` opens that session here instead */
-  | { type: 'send'; frame: ClientFrame | { type: 'focus'; tabId: string } }
+  | { type: 'send'; frame: unknown }
   | { type: 'attention' }
   /** her errors, since the WebView's console is out of sight */
   | { type: 'log'; message: string }
 
 /** Where Claudia's desktop app listens for phones (its `phonePort`). */
 export const CLAUDIA_PORT = 7437
+
+/** The one page the WebView may show: her bundle, loaded under this base URL. */
+export const CLAUDIA_ORIGIN = 'http://localhost/'
+
+export function isClaudiaUrl(url: string): boolean {
+  return url === 'about:blank' || url.startsWith(CLAUDIA_ORIGIN)
+}
+
+export type PageFrame =
+  | { type: 'decide'; promptId: string; decision: { kind: string } }
+  | { type: 'submit'; tabId: string; text: string }
+  | { type: 'focus'; tabId: string }
+  | { type: 'subscribe'; tabId: string }
+  | { type: 'unsubscribe' }
+  | { type: 'board' }
+  | { type: 'projects' }
+  | { type: 'openSession'; requestId: string }
+
+const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0
+
+/** Only what Claudia sends to claude-term gets through, in the shape she sends it. */
+export function pageFrame(frame: unknown): PageFrame | null {
+  if (!frame || typeof frame !== 'object') return null
+  const f = frame as Record<string, unknown>
+  switch (f.type) {
+    case 'decide': {
+      const decision = f.decision as { kind?: unknown } | undefined
+      return str(f.promptId) && str(decision?.kind) ? (f as PageFrame) : null
+    }
+    case 'submit':
+      return str(f.tabId) && str(f.text) ? (f as PageFrame) : null
+    case 'focus':
+    case 'subscribe':
+      return str(f.tabId) ? (f as PageFrame) : null
+    case 'unsubscribe':
+    case 'board':
+    case 'projects':
+      return f as PageFrame
+    case 'openSession':
+      return str(f.requestId) ? (f as PageFrame) : null
+    default:
+      return null
+  }
+}
 
 const CLAUDIA_AUTH_CONTEXT = 'claudia/phone/auth/v1'
 

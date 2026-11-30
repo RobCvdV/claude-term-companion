@@ -38,6 +38,7 @@ async function pushToken(): Promise<string | null> {
 
 export default function Layout(): React.JSX.Element {
   const attach = useStore((s) => s.attach)
+  const setIdentity = useStore((s) => s.setIdentity)
   const setStatus = useStore((s) => s.setStatus)
   const apply = useStore((s) => s.apply)
 
@@ -54,6 +55,7 @@ export default function Layout(): React.JSX.Element {
     void (async () => {
       const identity = await loadIdentity(keychain, randomBytes)
       if (cancelled) return
+      setIdentity(identity)
       token = await pushToken()
       client = new CompanionClient(
         identity,
@@ -85,7 +87,7 @@ export default function Layout(): React.JSX.Element {
       subscription.remove()
       client?.disconnect()
     }
-  }, [attach, setStatus, apply])
+  }, [attach, setIdentity, setStatus, apply])
 
   return (
     <>

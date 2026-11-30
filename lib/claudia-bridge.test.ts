@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { signable, snapshot } from './claudia-bridge'
+import { isClaudiaUrl, pageFrame, signable, snapshot } from './claudia-bridge'
 import type { CompanionSession, PendingPrompt } from './frames'
 
 describe('signable', () => {
@@ -41,5 +41,31 @@ describe('snapshot', () => {
     expect(snapshot({ ...state, status: 'connecting' })).toEqual([
       { type: 'status', status: 'connecting', detail: undefined }
     ])
+  })
+})
+
+describe('pageFrame', () => {
+  it("lets through what Claudia sends, in Claudia's shape", () => {
+    const decide = { type: 'decide', promptId: 'p1', decision: { kind: 'allow' } }
+    expect(pageFrame(decide)).toEqual(decide)
+    expect(pageFrame({ type: 'subscribe', tabId: 't1' })).not.toBeNull()
+    expect(pageFrame({ type: 'unsubscribe' })).not.toBeNull()
+  })
+
+  it('stops anything else, and malformed frames', () => {
+    expect(pageFrame({ type: 'pair', code: 'X' })).toBeNull()
+    expect(pageFrame({ type: 'auth', deviceId: 'd' })).toBeNull()
+    expect(pageFrame({ type: 'decide', promptId: 'p1' })).toBeNull()
+    expect(pageFrame({ type: 'submit', tabId: 't1' })).toBeNull()
+    expect(pageFrame('decide')).toBeNull()
+  })
+})
+
+describe('isClaudiaUrl', () => {
+  it('is her bundled page only', () => {
+    expect(isClaudiaUrl('http://localhost/')).toBe(true)
+    expect(isClaudiaUrl('about:blank')).toBe(true)
+    expect(isClaudiaUrl('https://example.com/')).toBe(false)
+    expect(isClaudiaUrl('http://localhost.evil.com/')).toBe(false)
   })
 })

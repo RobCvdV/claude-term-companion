@@ -21,7 +21,7 @@ export interface Identity {
   /** base64 SPKI, which is what the host stores and verifies against */
   publicKey: string
   sign(nonce: string): string
-  /** For Claudia's phone link, whose handshake has its own context (see claudia-bridge). */
+  /** For Claudia's phone link, whose handshake has its own context. */
   signText(text: string): string
 }
 
