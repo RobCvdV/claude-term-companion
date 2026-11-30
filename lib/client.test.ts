@@ -17,7 +17,8 @@ import type { Identity } from './identity'
 const identity: Identity = {
   deviceId: 'device-1',
   publicKey: 'key',
-  sign: () => 'signature'
+  sign: () => 'signature',
+  signText: () => 'signature'
 }
 
 /** A socket that neither opens nor closes — an unreachable address. */

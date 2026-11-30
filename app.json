@@ -12,6 +12,9 @@
       "appleTeamId": "A42SG7SSPP",
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Talk to Claudia."
       }
     },
     "android": {

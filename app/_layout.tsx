@@ -4,6 +4,7 @@ import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import * as Device from 'expo-device'
 import * as Notifications from 'expo-notifications'
+import { tapServerFrame } from '../lib/claudia-bridge'
 import { CompanionClient } from '../lib/client'
 import { loadIdentity } from '../lib/identity'
 import { activeHost } from '../lib/hosts'
@@ -56,7 +57,13 @@ export default function Layout(): React.JSX.Element {
       token = await pushToken()
       client = new CompanionClient(
         identity,
-        { onStatus: setStatus, onFrame: apply },
+        {
+          onStatus: setStatus,
+          onFrame: (frame) => {
+            apply(frame)
+            tapServerFrame(frame)
+          }
+        },
         undefined,
         Device.deviceName ?? 'phone',
         () => token
@@ -95,6 +102,7 @@ export default function Layout(): React.JSX.Element {
         <Stack.Screen name="pair" options={{ title: 'Pair with a Mac' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="session/[tabId]" options={{ title: 'Session' }} />
+        <Stack.Screen name="claudia" options={{ title: 'Claudia' }} />
       </Stack>
     </>
   )
