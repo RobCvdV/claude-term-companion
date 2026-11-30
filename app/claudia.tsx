@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, Text, Vibration, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { WebView, type WebViewMessageEvent } from 'react-native-webview'
@@ -27,6 +27,8 @@ export default function Claudia(): React.JSX.Element {
   const web = useRef<WebView>(null)
   const identity = useRef<Identity | null>(null)
   const loaded = useRef(false)
+  /** a new WebView after iOS ended the old one: an HTML source can't be reloaded */
+  const [life, setLife] = useState(0)
   const host = useStore((s) => s.connection?.host ?? null)
   const status = useStore((s) => s.status)
   const detail = useStore((s) => s.detail)
@@ -92,6 +94,7 @@ export default function Claudia(): React.JSX.Element {
 
   return (
     <WebView
+      key={life}
       ref={web}
       style={styles.page}
       originWhitelist={['*']}
@@ -99,8 +102,9 @@ export default function Claudia(): React.JSX.Element {
       source={{ html: CLAUDIA_PAGE, baseUrl: 'http://localhost/' }}
       onMessage={(e) => void receive(e)}
       onContentProcessDidTerminate={() => {
+        console.log('[claudia] iOS ended her page; starting it again')
         loaded.current = false
-        web.current?.reload()
+        setLife((n) => n + 1)
       }}
       allowsInlineMediaPlayback
       mediaPlaybackRequiresUserAction={false}
