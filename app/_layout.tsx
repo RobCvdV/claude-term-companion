@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
-import { Stack } from 'expo-router'
+import { Stack, router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import * as Device from 'expo-device'
 import * as Notifications from 'expo-notifications'
 import { tapServerFrame } from '../lib/claudia-bridge'
+import { pushRoute } from '../lib/push-route'
 import { CompanionClient } from '../lib/client'
 import { loadIdentity } from '../lib/identity'
 import { activeHost } from '../lib/hosts'
@@ -41,6 +42,17 @@ export default function Layout(): React.JSX.Element {
   const setIdentity = useStore((s) => s.setIdentity)
   const setStatus = useStore((s) => s.setStatus)
   const apply = useStore((s) => s.apply)
+
+  // a tapped push opens what it is about; the last one too, if it launched the app
+  useEffect(() => {
+    const open = (response: Notifications.NotificationResponse | null): void => {
+      const route = pushRoute(response?.notification.request.content.data)
+      if (route) router.push(route)
+    }
+    void Notifications.getLastNotificationResponseAsync().then(open)
+    const subscription = Notifications.addNotificationResponseReceivedListener(open)
+    return () => subscription.remove()
+  }, [])
 
   useEffect(() => {
     let client: CompanionClient | null = null
