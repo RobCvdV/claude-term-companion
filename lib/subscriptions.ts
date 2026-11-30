@@ -21,14 +21,24 @@ export class Subscriptions {
     this.restore(this.page)
   }
 
-  pageWatch(tabId: string): void {
+  /** False while a session screen has the subscription: the page then makes do without. */
+  pageWatch(tabId: string): boolean {
+    if (this.screen) return false
     this.page = tabId
     this.send({ type: 'subscribe', tabId })
+    return true
   }
 
   pageUnwatch(): void {
+    if (!this.page) return
     this.page = null
     this.restore(this.screen)
+  }
+
+  /** A new connection: the host has forgotten what was followed. */
+  resend(): void {
+    const tabId = this.screen ?? this.page
+    if (tabId) this.send({ type: 'subscribe', tabId })
   }
 
   /** Another Mac: nothing is followed there yet. */

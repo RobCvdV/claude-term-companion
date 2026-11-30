@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isClaudiaUrl, pageFrame, signable, snapshot } from './claudia-bridge'
+import { isClaudiaPage, isClaudiaUrl, pageFrame, signable, snapshot } from './claudia-bridge'
 import type { CompanionSession, PendingPrompt } from './frames'
 
 describe('signable', () => {
@@ -69,5 +69,12 @@ describe('isClaudiaUrl', () => {
     expect(isClaudiaUrl('about:blank')).toBe(true)
     expect(isClaudiaUrl('https://example.com/')).toBe(false)
     expect(isClaudiaUrl('http://localhost.evil.com/')).toBe(false)
+  })
+})
+
+describe('isClaudiaPage', () => {
+  it('trusts her page, not a blank one', () => {
+    expect(isClaudiaPage('http://localhost/')).toBe(true)
+    expect(isClaudiaPage('about:blank')).toBe(false)
   })
 })

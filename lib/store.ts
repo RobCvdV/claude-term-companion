@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type {
+  ClientFrame,
   CompanionSession,
   ConversationTurn,
   PendingPrompt,
@@ -7,7 +8,6 @@ import type {
   ServerFrame
 } from './frames'
 import type { ClientStatus, CompanionClient, Connection } from './client'
-import type { ClientFrame } from './frames'
 import type { Identity } from './identity'
 import { Subscriptions } from './subscriptions'
 import { activeHost, forget, key, remember, EMPTY_BOOK, type HostBook, type SavedHost } from './hosts'
@@ -62,10 +62,10 @@ interface State {
   refreshSessions: () => void
 
   /** Claudia's page following a session briefly, beside a session screen */
-  pageWatch: (tabId: string) => void
+  pageWatch: (tabId: string) => boolean
   pageUnwatch: () => void
-  /** a frame from Claudia's page; like a tap here, it says so when it can't go */
-  pageSend: (frame: ClientFrame) => void
+  /** a frame from Claudia's page; `quiet` for her own background lookups */
+  pageSend: (frame: ClientFrame, quiet?: boolean) => void
 }
 
 /** Everything that belongs to one Mac, and must not survive a switch to another. */
@@ -109,7 +109,9 @@ export const useStore = create<State>((set, get) => {
     setStatus: (status, detail) => set({ status, detail: detail ?? null }),
     clearNotice: () => set({ notice: null }),
 
-    apply: (frame) =>
+    apply: (frame) => {
+      // the host forgot what this device followed when the connection dropped
+      if (frame.type === 'ready') subs.resend()
       set((state) => {
         switch (frame.type) {
           case 'challenge':
@@ -193,7 +195,8 @@ export const useStore = create<State>((set, get) => {
           default:
             return {}
         }
-      }),
+      })
+    },
 
     beginPair: (connection, code) => {
       // Not written to the book yet: only a host that accepts us gets remembered.
@@ -257,8 +260,9 @@ export const useStore = create<State>((set, get) => {
 
     pageWatch: (tabId) => subs.pageWatch(tabId),
     pageUnwatch: () => subs.pageUnwatch(),
-    pageSend: (frame) => {
-      if (!offline(get, set)) get().client?.send(frame)
+    pageSend: (frame, quiet = false) => {
+      if (quiet) get().client?.send(frame)
+      else if (!offline(get, set)) get().client?.send(frame)
     }
   }
 })

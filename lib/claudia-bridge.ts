@@ -26,8 +26,14 @@ export const CLAUDIA_PORT = 7437
  *  slash: the WebView's allowlist is matched against the bare origin. */
 export const CLAUDIA_ORIGIN = 'http://localhost'
 
+/** Her page itself, the only sender the app listens to. */
+export function isClaudiaPage(url: string): boolean {
+  return url === CLAUDIA_ORIGIN || url.startsWith(`${CLAUDIA_ORIGIN}/`)
+}
+
+/** What the WebView may load: her page, and the blank page WebKit starts from. */
 export function isClaudiaUrl(url: string): boolean {
-  return url === 'about:blank' || url === CLAUDIA_ORIGIN || url.startsWith(`${CLAUDIA_ORIGIN}/`)
+  return url === 'about:blank' || isClaudiaPage(url)
 }
 
 export type PageFrame =

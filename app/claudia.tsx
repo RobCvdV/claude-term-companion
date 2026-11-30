@@ -5,6 +5,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview'
 import {
   CLAUDIA_ORIGIN,
   CLAUDIA_PORT,
+  isClaudiaPage,
   isClaudiaUrl,
   onServerFrame,
   pageFrame,
@@ -14,7 +15,7 @@ import {
   type ToPage
 } from '../lib/claudia-bridge'
 import { CLAUDIA_PAGE } from '../lib/claudia-page'
-import type { ClientFrame, PromptDecision } from '../lib/frames'
+import type { ClientFrame, PromptDecision, ServerFrame } from '../lib/frames'
 import { useStore } from '../lib/store'
 import { theme } from '../lib/theme'
 
@@ -23,12 +24,16 @@ export default function Claudia(): React.JSX.Element {
   const router = useRouter()
   const web = useRef<WebView>(null)
   const loaded = useRef(false)
+  /** her page loaded once in this WebView; another load would replace it with nothing */
+  const started = useRef(false)
   /** a new WebView after the OS ended the old one: an HTML source can't be reloaded */
   const [life, setLife] = useState(0)
   const host = useStore((s) => s.connection?.host ?? null)
   const identity = useStore((s) => s.identity)
   const status = useStore((s) => s.status)
   const detail = useStore((s) => s.detail)
+  const notice = useStore((s) => s.notice)
+  const clearNotice = useStore((s) => s.clearNotice)
 
   const post = (message: ToPage): void => {
     if (!loaded.current) return
@@ -43,10 +48,18 @@ export default function Claudia(): React.JSX.Element {
     post({ type: 'status', status, detail: detail ?? undefined })
   }, [status, detail])
 
+  // e.g. an answer from her page that couldn't go
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(clearNotice, 2600)
+    return () => clearTimeout(timer)
+  }, [notice, clearNotice])
+
   // a new page for another Mac, or after a crash; nothing is posted until it says it loaded
   useEffect(
     () => () => {
       loaded.current = false
+      started.current = false
       useStore.getState().pageUnwatch()
     },
     [host, life]
@@ -70,18 +83,26 @@ export default function Claudia(): React.JSX.Element {
         return store.decide(frame.promptId, frame.decision as PromptDecision)
       case 'submit':
         return store.submit(frame.tabId, frame.text)
-      case 'subscribe':
-        return store.pageWatch(frame.tabId)
+      case 'subscribe': {
+        if (store.pageWatch(frame.tabId)) return
+        // a session screen has the subscription: she reads what it already holds
+        const known = store.conversations[frame.tabId]
+        if (known) {
+          const conversation = { type: 'conversation', tabId: frame.tabId, ...known, cursor: 0 }
+          post({ type: 'frame', frame: conversation as ServerFrame })
+        }
+        return
+      }
       case 'unsubscribe':
         return store.pageUnwatch()
       default:
-        // board, projects, openSession: protocol 0.11, newer than this app's types
-        store.pageSend(frame as unknown as ClientFrame)
+        // protocol 0.11, newer than this app's types; board and projects are her own lookups
+        store.pageSend(frame as unknown as ClientFrame, frame.type !== 'openSession')
     }
   }
 
   const receive = (event: WebViewMessageEvent): void => {
-    if (!isClaudiaUrl(event.nativeEvent.url)) return
+    if (!isClaudiaPage(event.nativeEvent.url)) return
     let message: FromPage
     try {
       message = JSON.parse(event.nativeEvent.data) as FromPage
@@ -126,34 +147,55 @@ export default function Claudia(): React.JSX.Element {
   if (!identity) return <View style={styles.page} />
 
   return (
-    <WebView
-      key={`${host}-${life}`}
-      ref={web}
-      style={styles.page}
-      originWhitelist={[CLAUDIA_ORIGIN, 'about:blank']}
-      // a localhost origin is a secure context, so her microphone works
-      source={{ html: CLAUDIA_PAGE, baseUrl: `${CLAUDIA_ORIGIN}/` }}
-      // her page stays her page: links open in the browser, never in here
-      onShouldStartLoadWithRequest={(req) => {
-        if (isClaudiaUrl(req.url)) return true
-        if (/^https?:/.test(req.url)) void Linking.openURL(req.url)
-        return false
-      }}
-      onMessage={receive}
-      onContentProcessDidTerminate={restart}
-      onRenderProcessGone={restart}
-      allowsInlineMediaPlayback
-      mediaPlaybackRequiresUserAction={false}
-      mediaCapturePermissionGrantType="grant"
-      bounces={false}
-      scrollEnabled={false}
-      webviewDebuggingEnabled={__DEV__}
-    />
+    <View style={styles.page}>
+      <WebView
+        key={`${host}-${life}`}
+        ref={web}
+        style={styles.page}
+        originWhitelist={[CLAUDIA_ORIGIN, 'about:blank']}
+        // a localhost origin is a secure context, so her microphone works
+        source={{ html: CLAUDIA_PAGE, baseUrl: `${CLAUDIA_ORIGIN}/` }}
+        // her page stays her page: links open in the browser, never in here
+        onShouldStartLoadWithRequest={(req) => {
+          if (req.url === 'about:blank') return true
+          if (isClaudiaUrl(req.url)) {
+            if (!started.current) return (started.current = true)
+            // a reload would load http://localhost itself, where nothing answers
+            restart()
+            return false
+          }
+          if (/^https?:/.test(req.url)) void Linking.openURL(req.url)
+          return false
+        }}
+        onMessage={receive}
+        onContentProcessDidTerminate={restart}
+        onRenderProcessGone={restart}
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction={false}
+        mediaCapturePermissionGrantType="grant"
+        bounces={false}
+        scrollEnabled={false}
+        webviewDebuggingEnabled={__DEV__}
+      />
+      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.bg },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  emptyText: { color: theme.dim, fontSize: 15, textAlign: 'center' }
+  emptyText: { color: theme.dim, fontSize: 15, textAlign: 'center' },
+  notice: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    color: theme.bg,
+    backgroundColor: theme.accent,
+    fontSize: 12,
+    fontWeight: '600',
+    paddingHorizontal: 14,
+    paddingVertical: 6
+  }
 })
