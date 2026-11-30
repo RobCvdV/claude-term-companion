@@ -21,6 +21,8 @@ export interface Identity {
   /** base64 SPKI, which is what the host stores and verifies against */
   publicKey: string
   sign(nonce: string): string
+  /** For Claudia's phone link, whose handshake has its own context. */
+  signText(text: string): string
 }
 
 const SECRET_KEY = 'companion.secret'
@@ -70,7 +72,8 @@ function identityFrom(secret: Uint8Array, deviceId: string): Identity {
   return {
     deviceId,
     publicKey: toSpkiBase64(ed25519.getPublicKey(secret)),
-    sign: (nonce) => toBase64(ed25519.sign(authMessage(nonce, deviceId), secret))
+    sign: (nonce) => toBase64(ed25519.sign(authMessage(nonce, deviceId), secret)),
+    signText: (text) => toBase64(ed25519.sign(new TextEncoder().encode(text), secret))
   }
 }
 

@@ -82,6 +82,9 @@ export default function Sessions(): React.JSX.Element {
         >
           {shortStatus(status)}
         </Text>
+        <Link href="/claudia" style={styles.claudia}>
+          Claudia
+        </Link>
         <Link href="/settings" style={styles.settings}>
           ⚙
         </Link>
@@ -184,6 +187,7 @@ const styles = StyleSheet.create({
   status: { color: theme.warn, fontSize: 12, flexShrink: 1, marginLeft: 'auto' },
   statusOk: { color: theme.good },
   settings: { color: theme.dim, fontSize: 18, flexGrow: 0, flexShrink: 0 },
+  claudia: { color: theme.accent, fontSize: 15, fontWeight: '600', flexGrow: 0, flexShrink: 0 },
   detail: { color: theme.warn, fontSize: 12, lineHeight: 18, paddingHorizontal: 16, paddingBottom: 10 },
   none: { color: theme.faint, fontSize: 14, padding: 16 },
   row: {

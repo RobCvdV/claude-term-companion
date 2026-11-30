@@ -57,6 +57,9 @@ is the same key the other Macs trust. Revoke the phone on that Mac too, under
 - send a new prompt, held automatically if the session is mid-dialog
 - snapshot the terminal screen
 - receive a push when a session starts waiting, finishes a long turn, or ends
+- talk with [Claudia](https://github.com/RobCvdV/ai-face) when she runs on the Mac: her
+  page is bundled in `lib/claudia-page.ts` (ai-face's `npm run phone:export` writes it),
+  her look, voice and brain come from her desktop app on port 7437 over Tailscale
 
 ## Running it
 
