@@ -76,6 +76,9 @@ export default function Claudia(): React.JSX.Element {
       }
       case 'attention':
         Vibration.vibrate()
+        return
+      case 'log':
+        console.log('[claudia]', message.message)
     }
   }
 

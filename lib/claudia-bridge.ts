@@ -19,6 +19,8 @@ export type FromPage =
   /** for claude-term; a `focus` opens that session here instead */
   | { type: 'send'; frame: ClientFrame | { type: 'focus'; tabId: string } }
   | { type: 'attention' }
+  /** her errors, since the WebView's console is out of sight */
+  | { type: 'log'; message: string }
 
 /** Where Claudia's desktop app listens for phones (its `phonePort`). */
 export const CLAUDIA_PORT = 7437
