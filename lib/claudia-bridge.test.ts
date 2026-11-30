@@ -64,6 +64,8 @@ describe('pageFrame', () => {
 describe('isClaudiaUrl', () => {
   it('is her bundled page only', () => {
     expect(isClaudiaUrl('http://localhost/')).toBe(true)
+    expect(isClaudiaUrl('http://localhost')).toBe(true)
+    expect(isClaudiaUrl('http://localhost:8081/')).toBe(false)
     expect(isClaudiaUrl('about:blank')).toBe(true)
     expect(isClaudiaUrl('https://example.com/')).toBe(false)
     expect(isClaudiaUrl('http://localhost.evil.com/')).toBe(false)

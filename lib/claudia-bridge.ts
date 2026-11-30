@@ -22,11 +22,12 @@ export type FromPage =
 /** Where Claudia's desktop app listens for phones (its `phonePort`). */
 export const CLAUDIA_PORT = 7437
 
-/** The one page the WebView may show: her bundle, loaded under this base URL. */
-export const CLAUDIA_ORIGIN = 'http://localhost/'
+/** The one page the WebView may show: her bundle, loaded under this origin. No trailing
+ *  slash: the WebView's allowlist is matched against the bare origin. */
+export const CLAUDIA_ORIGIN = 'http://localhost'
 
 export function isClaudiaUrl(url: string): boolean {
-  return url === 'about:blank' || url.startsWith(CLAUDIA_ORIGIN)
+  return url === 'about:blank' || url === CLAUDIA_ORIGIN || url.startsWith(`${CLAUDIA_ORIGIN}/`)
 }
 
 export type PageFrame =

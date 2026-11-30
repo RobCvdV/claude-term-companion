@@ -132,7 +132,7 @@ export default function Claudia(): React.JSX.Element {
       style={styles.page}
       originWhitelist={[CLAUDIA_ORIGIN, 'about:blank']}
       // a localhost origin is a secure context, so her microphone works
-      source={{ html: CLAUDIA_PAGE, baseUrl: CLAUDIA_ORIGIN }}
+      source={{ html: CLAUDIA_PAGE, baseUrl: `${CLAUDIA_ORIGIN}/` }}
       // her page stays her page: links open in the browser, never in here
       onShouldStartLoadWithRequest={(req) => {
         if (isClaudiaUrl(req.url)) return true
