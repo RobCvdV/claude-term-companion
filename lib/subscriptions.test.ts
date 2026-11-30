@@ -31,6 +31,17 @@ describe('Subscriptions', () => {
     expect(sent.at(-1)).toEqual({ type: 'subscribe', tabId: 't2' })
   })
 
+  it("leaves a session screen alone that took over while the page waited", () => {
+    const { sent, subs } = setup()
+    subs.pageWatch('t2')
+    subs.watch('t1')
+    subs.pageUnwatch()
+    expect(sent).toEqual([
+      { type: 'subscribe', tabId: 't2' },
+      { type: 'subscribe', tabId: 't1' }
+    ])
+  })
+
   it('unsubscribes when nobody follows anything', () => {
     const { sent, subs } = setup()
     subs.watch('t1')

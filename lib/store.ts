@@ -63,6 +63,8 @@ interface State {
 
   /** Claudia's page following a session briefly, beside a session screen */
   pageWatch: (tabId: string) => boolean
+  /** the tab an open session screen follows */
+  screenTab: () => string | null
   pageUnwatch: () => void
   /** a frame from Claudia's page; `quiet` for her own background lookups */
   pageSend: (frame: ClientFrame, quiet?: boolean) => void
@@ -259,6 +261,7 @@ export const useStore = create<State>((set, get) => {
     refreshSessions: () => get().client?.send({ type: 'sessions' }),
 
     pageWatch: (tabId) => subs.pageWatch(tabId),
+    screenTab: () => subs.screenTab(),
     pageUnwatch: () => subs.pageUnwatch(),
     pageSend: (frame, quiet = false) => {
       if (quiet) get().client?.send(frame)

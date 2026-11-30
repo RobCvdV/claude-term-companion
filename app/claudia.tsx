@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Linking, StyleSheet, Text, Vibration, View } from 'react-native'
+import { Linking, Platform, StyleSheet, Text, Vibration, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { WebView, type WebViewMessageEvent } from 'react-native-webview'
 import {
@@ -65,9 +65,10 @@ export default function Claudia(): React.JSX.Element {
     [host, life]
   )
 
-  const restart = (): void => {
-    console.log('[claudia] her page was ended; starting it again')
+  const restart = (why: string): void => {
+    console.log(`[claudia] ${why}; starting her page again`)
     loaded.current = false
+    started.current = false
     setLife((n) => n + 1)
   }
 
@@ -85,9 +86,9 @@ export default function Claudia(): React.JSX.Element {
         return store.submit(frame.tabId, frame.text)
       case 'subscribe': {
         if (store.pageWatch(frame.tabId)) return
-        // a session screen has the subscription: she reads what it already holds
+        // a session screen has the subscription: she reads what it holds, if it's that session
         const known = store.conversations[frame.tabId]
-        if (known) {
+        if (known && store.screenTab() === frame.tabId) {
           const conversation = { type: 'conversation', tabId: frame.tabId, ...known, cursor: 0 }
           post({ type: 'frame', frame: conversation as ServerFrame })
         }
@@ -102,7 +103,9 @@ export default function Claudia(): React.JSX.Element {
   }
 
   const receive = (event: WebViewMessageEvent): void => {
-    if (!isClaudiaPage(event.nativeEvent.url)) return
+    // Android reports a page loaded from HTML as about:blank; it can't leave her page anyway
+    const fromHer = Platform.OS === 'android' ? isClaudiaUrl : isClaudiaPage
+    if (!fromHer(event.nativeEvent.url)) return
     let message: FromPage
     try {
       message = JSON.parse(event.nativeEvent.data) as FromPage
@@ -161,15 +164,17 @@ export default function Claudia(): React.JSX.Element {
           if (isClaudiaUrl(req.url)) {
             if (!started.current) return (started.current = true)
             // a reload would load http://localhost itself, where nothing answers
-            restart()
+            restart('her page tried to load again')
             return false
           }
           if (/^https?:/.test(req.url)) void Linking.openURL(req.url)
           return false
         }}
         onMessage={receive}
-        onContentProcessDidTerminate={restart}
-        onRenderProcessGone={restart}
+        // Android doesn't ask before its first load, so the first finished load counts too
+        onLoadEnd={() => (started.current = true)}
+        onContentProcessDidTerminate={() => restart('iOS ended her page')}
+        onRenderProcessGone={() => restart('Android ended her page')}
         allowsInlineMediaPlayback
         mediaPlaybackRequiresUserAction={false}
         mediaCapturePermissionGrantType="grant"
@@ -177,7 +182,11 @@ export default function Claudia(): React.JSX.Element {
         scrollEnabled={false}
         webviewDebuggingEnabled={__DEV__}
       />
-      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+      {notice ? (
+        <View style={styles.notice} pointerEvents="none">
+          <Text style={styles.noticeText}>{notice}</Text>
+        </View>
+      ) : null}
     </View>
   )
 }
@@ -191,11 +200,9 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    color: theme.bg,
     backgroundColor: theme.accent,
-    fontSize: 12,
-    fontWeight: '600',
     paddingHorizontal: 14,
     paddingVertical: 6
-  }
+  },
+  noticeText: { color: theme.bg, fontSize: 12, fontWeight: '600' }
 })

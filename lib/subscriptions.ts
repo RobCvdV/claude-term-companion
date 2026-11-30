@@ -29,10 +29,16 @@ export class Subscriptions {
     return true
   }
 
+  /** The tab a session screen follows, if one is open. */
+  screenTab(): string | null {
+    return this.screen
+  }
+
   pageUnwatch(): void {
     if (!this.page) return
     this.page = null
-    this.restore(this.screen)
+    // a session screen that opened since has the subscription already
+    if (!this.screen) this.send({ type: 'unsubscribe' })
   }
 
   /** A new connection: the host has forgotten what was followed. */
