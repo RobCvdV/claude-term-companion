@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type {
+  AssistantInfo,
   ClientFrame,
   CompanionSession,
   ConversationTurn,
@@ -41,6 +42,8 @@ interface State {
   screens: Record<string, Screen>
   /** the last thing the host complained about, for a transient banner */
   notice: string | null
+  /** assistant apps on the Mac (Claudia); null until the host says, which older ones never do */
+  assistants: AssistantInfo[] | null
 
   attach: (client: CompanionClient, book: HostBook) => void
   setIdentity: (identity: Identity) => void
@@ -78,7 +81,8 @@ const empty = {
   screens: {},
   notice: null,
   hostName: null,
-  detail: null
+  detail: null,
+  assistants: null
 }
 
 /**
@@ -140,6 +144,9 @@ export const useStore = create<State>((set, get) => {
 
           case 'sessions':
             return { sessions: Object.fromEntries(frame.sessions.map((s) => [s.tabId, s])) }
+
+          case 'assistants':
+            return { assistants: frame.assistants }
 
           case 'session':
             return { sessions: { ...state.sessions, [frame.session.tabId]: frame.session } }

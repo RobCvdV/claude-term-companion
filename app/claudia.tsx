@@ -4,7 +4,6 @@ import { useRouter } from 'expo-router'
 import { WebView, type WebViewMessageEvent } from 'react-native-webview'
 import {
   CLAUDIA_ORIGIN,
-  CLAUDIA_PORT,
   isClaudiaPage,
   isClaudiaUrl,
   onServerFrame,
@@ -14,12 +13,13 @@ import {
   type FromPage,
   type ToPage
 } from '../lib/claudia-bridge'
+import { bridgeProblem, claudiaTarget, fetchClaudiaPage } from '../lib/claudia-link'
 import { CLAUDIA_PAGE } from '../lib/claudia-page'
 import type { ClientFrame, PromptDecision, ServerFrame } from '../lib/frames'
 import { useStore } from '../lib/store'
 import { theme } from '../lib/theme'
 
-/** Claudia, in a WebView: her page is bundled, and it borrows this app's claude-term connection. */
+/** Claudia, in a WebView: her page comes from her Mac; it borrows this app's claude-term link. */
 export default function Claudia(): React.JSX.Element {
   const router = useRouter()
   const web = useRef<WebView>(null)
@@ -33,6 +33,11 @@ export default function Claudia(): React.JSX.Element {
   const status = useStore((s) => s.status)
   const detail = useStore((s) => s.detail)
   const notice = useStore((s) => s.notice)
+  const assistants = useStore((s) => s.assistants)
+  const target = claudiaTarget(assistants)
+  const port = target?.port ?? null
+  /** her page's HTML, or why there is none */
+  const [page, setPage] = useState<{ html: string } | { problem: string } | null>(null)
   const clearNotice = useStore((s) => s.clearNotice)
 
   const post = (message: ToPage): void => {
@@ -64,6 +69,30 @@ export default function Claudia(): React.JSX.Element {
     },
     [host, life]
   )
+
+  // her page from the Claudia this phone talks to, so the two always match
+  useEffect(() => {
+    setPage(null)
+    if (!host || !identity || !port) return
+    let current = true
+    fetchClaudiaPage({
+      url: `ws://${host}:${port}`,
+      deviceId: identity.deviceId,
+      sign: identity.signText
+    })
+      .then((p) => {
+        const problem = bridgeProblem(p)
+        if (current) setPage(problem ? { problem } : { html: p.html })
+      })
+      .catch((err: Error) => {
+        // an older Claudia has no page to give: the one this app came with
+        console.log(`[claudia] her page from the Mac: ${err.message}; using the bundled one`)
+        if (current) setPage({ html: CLAUDIA_PAGE })
+      })
+    return () => {
+      current = false
+    }
+  }, [host, port, identity, life])
 
   const restart = (why: string): void => {
     console.log(`[claudia] ${why}; starting her page again`)
@@ -114,9 +143,9 @@ export default function Claudia(): React.JSX.Element {
     }
     switch (message.type) {
       case 'loaded': {
-        if (!identity || !host) return
+        if (!identity || !host || !port) return
         loaded.current = true
-        post({ type: 'config', host, port: CLAUDIA_PORT, deviceId: identity.deviceId })
+        post({ type: 'config', host, port, deviceId: identity.deviceId })
         for (const m of snapshot({ ...useStore.getState(), deviceId: identity.deviceId })) post(m)
         return
       }
@@ -147,17 +176,31 @@ export default function Claudia(): React.JSX.Element {
       </View>
     )
   }
-  if (!identity) return <View style={styles.page} />
+  if (!target) {
+    return (
+      <View style={styles.empty}>
+        <Text style={styles.emptyText}>Claudia isn't running on your Mac.</Text>
+      </View>
+    )
+  }
+  if (page && 'problem' in page) {
+    return (
+      <View style={styles.empty}>
+        <Text style={styles.emptyText}>{page.problem}</Text>
+      </View>
+    )
+  }
+  if (!identity || !page) return <View style={styles.page} />
 
   return (
     <View style={styles.page}>
       <WebView
-        key={`${host}-${life}`}
+        key={`${host}-${port}-${life}`}
         ref={web}
         style={styles.page}
         originWhitelist={[CLAUDIA_ORIGIN, 'about:blank']}
         // a localhost origin is a secure context, so her microphone works
-        source={{ html: CLAUDIA_PAGE, baseUrl: `${CLAUDIA_ORIGIN}/` }}
+        source={{ html: page.html, baseUrl: `${CLAUDIA_ORIGIN}/` }}
         // her page stays her page: links open in the browser, never in here
         onShouldStartLoadWithRequest={(req) => {
           if (req.url === 'about:blank') return true

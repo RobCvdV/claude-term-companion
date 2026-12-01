@@ -57,9 +57,10 @@ is the same key the other Macs trust. Revoke the phone on that Mac too, under
 - send a new prompt, held automatically if the session is mid-dialog
 - snapshot the terminal screen
 - receive a push when a session starts waiting, finishes a long turn, or ends
-- talk with [Claudia](https://github.com/RobCvdV/ai-face) when she runs on the Mac: her
-  page is bundled in `lib/claudia-page.ts` (ai-face's `npm run phone:export` writes it),
-  her look, voice and brain come from her desktop app on port 7437 over Tailscale
+- talk with [Claudia](https://github.com/RobCvdV/ai-face) when she runs on the Mac: claude-term
+  says where her phone link listens, and her page, look, voice and brain come from her over
+  Tailscale. `lib/claudia-page.ts` (ai-face's `npm run phone:export`) is only for an older
+  Claudia that can't hand over her page
 
 ## Running it
 
@@ -69,6 +70,9 @@ npx expo start          # then open in Expo Go, or a dev build
 npm run typecheck
 npm test
 ```
+
+`eas build --profile development` makes **Claude Term Dev**: its own app id, so it installs
+beside the TestFlight app and pairs on its own, e.g. with a claude-term run from source.
 
 The wire protocol comes from
 [claude-term-protocol](https://github.com/RobCvdV/claude-term-protocol), pinned

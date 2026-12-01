@@ -1,3 +1,4 @@
+import { CLAUDIA_AUTH_CONTEXT } from 'claude-term-protocol'
 import type { ClientStatus } from './client'
 import type { CompanionSession, PendingPrompt, ServerFrame } from './frames'
 
@@ -18,9 +19,6 @@ export type FromPage =
   | { type: 'attention' }
   /** her errors, since the WebView's console is out of sight */
   | { type: 'log'; message: string }
-
-/** Where Claudia's desktop app listens for phones (its `phonePort`). */
-export const CLAUDIA_PORT = 7437
 
 /** The one page the WebView may show: her bundle, loaded under this origin. No trailing
  *  slash: the WebView's allowlist is matched against the bare origin. */
@@ -72,8 +70,6 @@ export function pageFrame(frame: unknown): PageFrame | null {
       return null
   }
 }
-
-const CLAUDIA_AUTH_CONTEXT = 'claudia/phone/auth/v1'
 
 /**
  * The page may only have Claudia's own handshake signed, never claude-term's:
