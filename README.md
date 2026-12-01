@@ -71,7 +71,7 @@ npm run typecheck
 npm test
 ```
 
-`eas build --profile development` makes **Claude Term Dev**: its own app id, so it installs
+`eas build --profile development` makes **Claude Term DEV**: its own app id, so it installs
 beside the TestFlight app and pairs on its own, e.g. with a claude-term run from source.
 
 The wire protocol comes from
