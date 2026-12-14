@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import type {
   AssistantInfo,
+  AwakeSchedule,
+  AwakeState,
   ClientFrame,
   CompanionSession,
   ConversationTurn,
@@ -44,6 +46,8 @@ interface State {
   notice: string | null
   /** assistant apps on the Mac (Claudia); null until the host says, which older ones never do */
   assistants: AssistantInfo[] | null
+  /** until when the Mac is kept awake, and its daily times; null until the host says (older ones never do) */
+  awake: AwakeState | null
 
   attach: (client: CompanionClient, book: HostBook) => void
   setIdentity: (identity: Identity) => void
@@ -63,6 +67,9 @@ interface State {
   unwatch: () => void
   refreshScreen: (tabId: string) => void
   refreshSessions: () => void
+  /** keep the Mac awake until then; null lets it sleep */
+  setAwake: (until: number | null) => void
+  setAwakeSchedule: (schedule: AwakeSchedule) => void
 
   /** Claudia's page following a session briefly, beside a session screen */
   pageWatch: (tabId: string) => boolean
@@ -82,7 +89,8 @@ const empty = {
   notice: null,
   hostName: null,
   detail: null,
-  assistants: null
+  assistants: null,
+  awake: null
 }
 
 /**
@@ -147,6 +155,9 @@ export const useStore = create<State>((set, get) => {
 
           case 'assistants':
             return { assistants: frame.assistants }
+
+          case 'awake':
+            return { awake: frame.awake }
 
           case 'session':
             return { sessions: { ...state.sessions, [frame.session.tabId]: frame.session } }
@@ -266,6 +277,12 @@ export const useStore = create<State>((set, get) => {
     unwatch: () => subs.unwatch(),
     refreshScreen: (tabId) => get().client?.send({ type: 'screen', tabId }),
     refreshSessions: () => get().client?.send({ type: 'sessions' }),
+    setAwake: (until) => {
+      if (!offline(get, set)) get().client?.send({ type: 'setAwake', until })
+    },
+    setAwakeSchedule: (schedule) => {
+      if (!offline(get, set)) get().client?.send({ type: 'setAwakeSchedule', schedule })
+    },
 
     pageWatch: (tabId) => subs.pageWatch(tabId),
     screenTab: () => subs.screenTab(),

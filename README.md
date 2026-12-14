@@ -57,6 +57,9 @@ is the same key the other Macs trust. Revoke the phone on that Mac too, under
 - send a new prompt, held automatically if the session is mid-dialog
 - snapshot the terminal screen
 - receive a push when a session starts waiting, finishes a long turn, or ends
+- see until when the Mac is kept awake on the little clock in the header, and tap it to pick
+  another time, let the Mac sleep, or set the times each day that keep it awake (claude-term
+  0.16 protocol and newer; an older Mac shows no clock)
 - talk with [Claudia](https://github.com/RobCvdV/ai-face) when she runs on the Mac: claude-term
   says where her phone link listens, and her page, look, voice and brain come from her over
   Tailscale. `lib/claudia-page.ts` (ai-face's `npm run phone:export`) is only for an older
