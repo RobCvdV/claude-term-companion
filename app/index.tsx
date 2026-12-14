@@ -3,6 +3,7 @@ import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } 
 import { Link, useRouter } from 'expo-router'
 import { key, label } from '../lib/hosts'
 import { orderedHosts, sortedSessions, useStore } from '../lib/store'
+import { AwakeClock } from '../components/AwakeClock'
 import { doingSummary, runningSummary } from '../lib/doing'
 import { activityColor, activityLabel, theme } from '../lib/theme'
 
@@ -82,6 +83,7 @@ export default function Sessions(): React.JSX.Element {
         >
           {shortStatus(status)}
         </Text>
+        <AwakeClock />
         <Link href="/claudia" style={styles.claudia}>
           Claudia
         </Link>
