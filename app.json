@@ -47,6 +47,12 @@
         {
           "cameraPermission": "Scan the pairing code shown on your Mac."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Send screenshots to your sessions and Claudia."
+        }
       ]
     ],
     "scheme": "claude-term",

@@ -112,7 +112,8 @@ export default function Claudia(): React.JSX.Element {
       case 'decide':
         return store.decide(frame.promptId, frame.decision as PromptDecision)
       case 'submit':
-        return store.submit(frame.tabId, frame.text)
+        store.submit(frame.tabId, frame.text)
+        return
       case 'subscribe': {
         if (store.pageWatch(frame.tabId)) return
         // a session screen has the subscription: she reads what it holds, if it's that session

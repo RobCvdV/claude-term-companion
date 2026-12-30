@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,6 +14,8 @@ import { useLocalSearchParams, useNavigation } from 'expo-router'
 import { PromptCard } from '../../components/PromptCard'
 import { WorkingRow } from '../../components/WorkingRow'
 import { TurnRow } from '../../components/TurnRow'
+import { MAX_PROMPT_IMAGES } from '../../lib/frames'
+import { pickScreenshots, type Screenshot } from '../../lib/screenshots'
 import { useStore } from '../../lib/store'
 import { feedItems } from '../../lib/turn-view'
 import { activityColor, activityLabel, theme } from '../../lib/theme'
@@ -22,6 +25,8 @@ export default function Session(): React.JSX.Element {
   const navigation = useNavigation()
   const scroller = useRef<ScrollView>(null)
   const [draft, setDraft] = useState('')
+  const [shots, setShots] = useState<Screenshot[]>([])
+  const [picking, setPicking] = useState(false)
   const [showScreen, setShowScreen] = useState(false)
 
   const session = useStore((s) => (tabId ? s.sessions[tabId] : undefined))
@@ -31,6 +36,7 @@ export default function Session(): React.JSX.Element {
   const notice = useStore((s) => s.notice)
   const status = useStore((s) => s.status)
   const detail = useStore((s) => s.detail)
+  const takesImages = useStore((s) => s.takesImages)
   const live = status === 'ready'
 
   const { watch, unwatch, decide, submit, refreshScreen, clearNotice, client } = useStore()
@@ -61,11 +67,23 @@ export default function Session(): React.JSX.Element {
   const turns = conversation?.turns ?? []
 
   const send = (): void => {
-    const text = draft.trim()
+    const text = draft.trim() || (shots.length ? 'Have a look at this screenshot.' : '')
     if (!text || !tabId) return
-    submit(tabId, text)
+    // kept when it couldn't go: picking them again is work
+    if (!submit(tabId, text, shots.map((s) => s.image))) return
     setDraft('')
+    setShots([])
   }
+
+  const attach = (): void => {
+    setPicking(true)
+    pickScreenshots(MAX_PROMPT_IMAGES - shots.length)
+      .then((picked) => setShots((s) => [...s, ...picked].slice(0, MAX_PROMPT_IMAGES)))
+      .catch(() => useStore.setState({ notice: 'Could not open that picture' }))
+      .finally(() => setPicking(false))
+  }
+  const canSend = live && !picking && (!!draft.trim() || shots.length > 0)
+  const canAttach = live && !picking && shots.length < MAX_PROMPT_IMAGES
 
   return (
     <KeyboardAvoidingView
@@ -145,7 +163,32 @@ export default function Session(): React.JSX.Element {
         ))}
       </ScrollView>
 
+      {shots.length > 0 ? (
+        <View style={styles.shots}>
+          {shots.map((shot) => (
+            <Pressable
+              key={shot.uri}
+              accessibilityLabel="Remove the screenshot"
+              onPress={() => setShots((s) => s.filter((x) => x !== shot))}
+            >
+              <Image source={{ uri: shot.uri }} style={styles.shot} />
+              <Text style={styles.shotRemove}>×</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
       <View style={styles.composer}>
+        {takesImages ? (
+          <Pressable
+            style={[styles.attach, !canAttach && styles.attachOff]}
+            disabled={!canAttach}
+            onPress={attach}
+            accessibilityLabel="Attach a screenshot"
+          >
+            <Text style={styles.attachText}>📎</Text>
+          </Pressable>
+        ) : null}
         {/* Dead while the Mac is unreachable: nothing typed here could go
             anywhere, and finding that out after writing a prompt is worse than
             being told up front. */}
@@ -159,8 +202,8 @@ export default function Session(): React.JSX.Element {
           multiline
         />
         <Pressable
-          style={[styles.send, (!draft.trim() || !live) && styles.sendOff]}
-          disabled={!draft.trim() || !live}
+          style={[styles.send, !canSend && styles.sendOff]}
+          disabled={!canSend}
           onPress={send}
         >
           <Text style={styles.sendText}>↑</Text>
@@ -214,6 +257,31 @@ const styles = StyleSheet.create({
     padding: 10,
     backgroundColor: theme.panel
   },
+  shots: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    backgroundColor: theme.panel
+  },
+  shot: { width: 56, height: 80, borderRadius: 6, backgroundColor: theme.bg },
+  shotRemove: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    overflow: 'hidden',
+    textAlign: 'center',
+    lineHeight: 20,
+    color: theme.bg,
+    backgroundColor: theme.accent,
+    fontWeight: '700'
+  },
+  attach: { width: 36, height: 40, alignItems: 'center', justifyContent: 'center' },
+  attachOff: { opacity: 0.4 },
+  attachText: { fontSize: 20 },
   input: {
     flex: 1,
     color: theme.text,

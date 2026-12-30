@@ -8,6 +8,7 @@ import type {
   ConversationTurn,
   PendingPrompt,
   PromptDecision,
+  PromptImage,
   ServerFrame
 } from './frames'
 import type { ClientStatus, CompanionClient, Connection } from './client'
@@ -48,6 +49,8 @@ interface State {
   assistants: AssistantInfo[] | null
   /** until when the Mac is kept awake, and its daily times; null until the host says (older ones never do) */
   awake: AwakeState | null
+  /** the Mac accepts pictures with a prompt; an older one would drop them */
+  takesImages: boolean
 
   attach: (client: CompanionClient, book: HostBook) => void
   setIdentity: (identity: Identity) => void
@@ -62,7 +65,8 @@ interface State {
   restoreActive: () => void
 
   decide: (promptId: string, decision: PromptDecision) => void
-  submit: (tabId: string, text: string) => void
+  /** false when it couldn't go */
+  submit: (tabId: string, text: string, images?: PromptImage[]) => boolean
   watch: (tabId: string) => void
   unwatch: () => void
   refreshScreen: (tabId: string) => void
@@ -90,7 +94,8 @@ const empty = {
   hostName: null,
   detail: null,
   assistants: null,
-  awake: null
+  awake: null,
+  takesImages: false
 }
 
 /**
@@ -138,7 +143,8 @@ export const useStore = create<State>((set, get) => {
             const prompts = Object.fromEntries(
               Object.entries(state.prompts).filter(([id]) => waiting.has(id))
             )
-            if (!state.connection) return { sessions, prompts }
+            const takesImages = frame.takesImages ?? false
+            if (!state.connection) return { sessions, prompts, takesImages }
             // Only now is it worth remembering — a host written down before this
             // point left the app believing it was paired when it was not.
             const book = remember(state.book, {
@@ -147,7 +153,7 @@ export const useStore = create<State>((set, get) => {
               ...(state.hostName ? { name: state.hostName } : {})
             })
             void saveBook(book)
-            return { book, sessions, prompts }
+            return { book, sessions, prompts, takesImages }
           }
 
           case 'sessions':
@@ -270,8 +276,10 @@ export const useStore = create<State>((set, get) => {
     decide: (promptId, decision) => {
       if (!offline(get, set)) get().client?.send({ type: 'decide', promptId, decision })
     },
-    submit: (tabId, text) => {
-      if (!offline(get, set)) get().client?.send({ type: 'submit', tabId, text })
+    submit: (tabId, text, images = []) => {
+      if (offline(get, set)) return false
+      get().client?.send({ type: 'submit', tabId, text, ...(images.length ? { images } : {}) })
+      return true
     },
     watch: (tabId) => subs.watch(tabId),
     unwatch: () => subs.unwatch(),
