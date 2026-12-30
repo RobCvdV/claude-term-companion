@@ -36,6 +36,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "vitest run",
+    "eas-build-post-install": "scripts/local-signing.sh",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json"
   },
   "private": true
