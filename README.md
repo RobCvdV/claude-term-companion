@@ -54,7 +54,7 @@ is the same key the other Macs trust. Revoke the phone on that Mac too, under
   question
 - approve a plan or send feedback on it
 - answer a multiple-choice question
-- send a new prompt, held automatically if the session is mid-dialog
+- send a new prompt, with screenshots if you like, held automatically if the session is mid-dialog
 - snapshot the terminal screen
 - receive a push when a session starts waiting, finishes a long turn, or ends
 - see until when the Mac is kept awake on the little clock in the header, and tap it to pick
