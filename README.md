@@ -77,6 +77,9 @@ npm test
 `eas build --profile development` makes **Claude Term DEV**: its own app id, so it installs
 beside the TestFlight app and pairs on its own, e.g. with a claude-term run from source.
 
+`scripts/testflight-local.sh` builds `main` on this Mac and uploads it to TestFlight. The TestFlight
+workflow on GitHub does the same on Expo's servers.
+
 The wire protocol comes from
 [claude-term-protocol](https://github.com/RobCvdV/claude-term-protocol), pinned
 to a tag and shared with the host so the two cannot drift.
